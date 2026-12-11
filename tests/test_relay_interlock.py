@@ -182,3 +182,4 @@ def test_interlock_repeated_on_for_pending_channel_cancels_activation():
     finally:
         proc.stop()
 
+# Trigger CI after enabling GitHub Actions for this fork.
