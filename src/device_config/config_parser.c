@@ -113,6 +113,7 @@ void parse_config() {
 
     bool     has_dedicated_status_led = false;
     uint16_t debounce_ms = DEBOUNCE_DELAY_MS;
+    bool has_three_relay_interlock = false;
     char *   entry;
     for (entry = extract_next_entry(&cursor); *entry != '\0';
          entry = extract_next_entry(&cursor)) {
@@ -287,12 +288,19 @@ void parse_config() {
         } else if (entry[0] == 'i') {
             uint32_t image_type = parse_int(entry + 1);
             hal_zigbee_set_image_type(image_type);
+        } else if (entry[0] == 'E' && entry[1] == '3' && entry[2] == '\0') {
+            // E3 enables an exclusive interlock for exactly three relay outputs.
+            has_three_relay_interlock = true;
         } else if (entry[0] == 'M') {
             for (int index = 0; index < switch_clusters_cnt; index++) {
                 switch_clusters[index].mode =
                     ZCL_ONOFF_CONFIGURATION_SWITCH_TYPE_MOMENTARY;
             }
         }
+    }
+
+    if (has_three_relay_interlock) {
+        relay_cluster_enable_interlock();
     }
 
     peripherals_init();
