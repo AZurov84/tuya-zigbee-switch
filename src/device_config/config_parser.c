@@ -113,7 +113,7 @@ void parse_config() {
 
     bool     has_dedicated_status_led = false;
     uint16_t debounce_ms = DEBOUNCE_DELAY_MS;
-    bool has_three_relay_interlock = false;
+    bool     has_three_relay_interlock = false;
     char *   entry;
     for (entry = extract_next_entry(&cursor); *entry != '\0';
          entry = extract_next_entry(&cursor)) {
