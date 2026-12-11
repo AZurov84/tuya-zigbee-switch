@@ -45,17 +45,30 @@ extern uint8_t relay_clusters_cnt;
 #define RELAY_INTERLOCK_DELAY_MS 500
 
 static uint8_t relay_interlock_enabled = 0;
+static uint8_t relay_interlock_deadtime_active = 0;
 static zigbee_relay_cluster *relay_interlock_pending = NULL;
 static hal_task_t relay_interlock_task = { 0 };
 
 static void relay_interlock_activate(void *arg) {
     zigbee_relay_cluster *target = (zigbee_relay_cluster *)arg;
 
-    if (!relay_interlock_enabled || target == NULL ||
-        relay_interlock_pending != target) {
+    if (!relay_interlock_enabled) {
         return;
     }
 
+    // A NULL target is a dead-time-only timer. It is used after a pending
+    // activation is cancelled or an active relay is explicitly switched off.
+    if (target == NULL) {
+        relay_interlock_deadtime_active = 0;
+        relay_interlock_task.arg = NULL;
+        return;
+    }
+
+    if (relay_interlock_pending != target) {
+        return;
+    }
+
+    relay_interlock_deadtime_active = 0;
     relay_interlock_pending = NULL;
     relay_interlock_task.arg = NULL;
 
@@ -74,13 +87,19 @@ static void relay_interlock_activate(void *arg) {
 }
 
 static void relay_interlock_cancel_pending(void) {
-    if (relay_interlock_pending == NULL) {
-        return;
+    if (relay_interlock_pending != NULL || relay_interlock_deadtime_active) {
+        hal_tasks_unschedule(&relay_interlock_task);
     }
-
-    hal_tasks_unschedule(&relay_interlock_task);
     relay_interlock_pending = NULL;
     relay_interlock_task.arg = NULL;
+}
+
+static void relay_interlock_schedule_deadtime(zigbee_relay_cluster *target) {
+    relay_interlock_cancel_pending();
+    relay_interlock_deadtime_active = 1;
+    relay_interlock_pending = target;
+    relay_interlock_task.arg = target;
+    hal_tasks_schedule(&relay_interlock_task, RELAY_INTERLOCK_DELAY_MS);
 }
 
 void relay_cluster_enable_interlock(void) {
@@ -261,12 +280,15 @@ void relay_cluster_on(zigbee_relay_cluster *cluster) {
                 sync_indicator_led(other);
             }
         }
+        // Keep a full break interval after the last output was de-energized.
+        relay_interlock_schedule_deadtime(NULL);
         return;
     }
 
-    // If a transition is already waiting, preserve a full dead-time for the
-    // replacement target. Otherwise wait only when another output was active.
-    uint8_t must_wait = relay_interlock_pending != NULL;
+    // A cancelled transition still leaves a mandatory break interval. A new
+    // request restarts the full interval, which is conservative and safe.
+    uint8_t must_wait = relay_interlock_deadtime_active ||
+                        relay_interlock_pending != NULL;
     relay_interlock_cancel_pending();
 
     for (int i = 0; i < 3; i++) {
@@ -279,12 +301,9 @@ void relay_cluster_on(zigbee_relay_cluster *cluster) {
     }
 
     if (must_wait) {
-        relay_interlock_pending = cluster;
-        relay_interlock_task.arg = cluster;
-        hal_tasks_schedule(&relay_interlock_task, RELAY_INTERLOCK_DELAY_MS);
+        relay_interlock_schedule_deadtime(cluster);
     } else {
-        // No previous channel is energized, so there is no break interval
-        // to observe on the first activation.
+        // First activation from a cold all-off state needs no break interval.
         relay_on(cluster->relay);
         sync_indicator_led(cluster);
     }
@@ -304,11 +323,13 @@ void relay_cluster_off(zigbee_relay_cluster *cluster) {
     // OFF for a pending channel cancels that transition. OFF for an unrelated
     // inactive channel must not disturb another channel or pending request.
     if (relay_interlock_pending == cluster) {
-        relay_interlock_cancel_pending();
+        relay_interlock_schedule_deadtime(NULL);
+        return;
     }
 
     if (cluster->relay->on) {
         relay_off(cluster->relay);
+        relay_interlock_schedule_deadtime(NULL);
     }
     sync_indicator_led(cluster);
 }
