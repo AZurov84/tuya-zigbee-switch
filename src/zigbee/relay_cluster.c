@@ -448,3 +448,4 @@ void relay_cluster_handle_startup_mode(zigbee_relay_cluster *cluster) {
     // Restore indicator LED state
     sync_indicator_led(cluster);
 }
+
