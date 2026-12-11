@@ -85,7 +85,7 @@ static void relay_interlock_cancel_pending(void) {
 
 void relay_cluster_enable_interlock(void) {
     if (relay_clusters_cnt != 3) {
-        printf("Relay interlock requires exactly 3 relays; found %d\\r\\n",
+        printf("Relay interlock requires exactly 3 relays; found %d\r\n",
                relay_clusters_cnt);
         return;
     }
@@ -93,7 +93,7 @@ void relay_cluster_enable_interlock(void) {
     relay_interlock_task.handler = relay_interlock_activate;
     hal_tasks_init(&relay_interlock_task);
     relay_interlock_enabled = 1;
-    printf("Three-relay interlock enabled (break-before-make: %d ms)\\r\\n",
+    printf("Three-relay interlock enabled (break-before-make: %d ms)\r\n",
            RELAY_INTERLOCK_DELAY_MS);
 }
 
