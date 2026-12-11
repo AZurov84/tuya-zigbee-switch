@@ -132,3 +132,39 @@ def test_devices_without_interlock_marker_keep_independent_relays():
                      for ep in (1, 2, 3)) == ("1", "1", "1")
     finally:
         proc.stop()
+
+def test_interlock_cancelled_transition_keeps_deadtime_for_next_request():
+    proc, device = make_interlocked_device()
+    try:
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[0], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[1], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        device.step_time(200)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[1], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_OFF)
+
+        device.step_time(200)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[2], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        assert relay_states(device) == ("0", "0", "0")
+
+        device.step_time(499)
+        assert relay_states(device) == ("0", "0", "0")
+        device.step_time(1)
+        assert relay_states(device) == ("0", "0", "1")
+    finally:
+        proc.stop()
+
+
+def test_interlock_explicit_off_then_new_channel_observes_deadtime():
+    proc, device = make_interlocked_device()
+    try:
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[0], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[0], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_OFF)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[1], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+
+        assert relay_states(device) == ("0", "0", "0")
+        device.step_time(499)
+        assert relay_states(device) == ("0", "0", "0")
+        device.step_time(1)
+        assert relay_states(device) == ("0", "1", "0")
+    finally:
+        proc.stop()
+
