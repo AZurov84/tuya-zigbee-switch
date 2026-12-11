@@ -18,6 +18,8 @@ typedef struct {
     uint8_t              indicator_state;
 } zigbee_relay_cluster;
 
+void relay_cluster_enable_interlock(void);
+
 void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
                                    hal_zigbee_endpoint *endpoint);
 
