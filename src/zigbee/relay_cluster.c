@@ -4,6 +4,7 @@
 #include "device_config/nvm_items.h"
 #include "hal/nvm.h"
 #include "hal/printf_selector.h"
+#include "hal/tasks.h"
 
 hal_zigbee_cmd_result_t relay_cluster_callback(zigbee_relay_cluster *cluster,
                                                uint8_t command_id,
@@ -37,6 +38,64 @@ void relay_cluster_handle_startup_mode(zigbee_relay_cluster *cluster);
 void sync_indicator_led(zigbee_relay_cluster *cluster);
 
 zigbee_relay_cluster *relay_cluster_by_endpoint[10];
+
+extern zigbee_relay_cluster relay_clusters[];
+extern uint8_t relay_clusters_cnt;
+
+#define RELAY_INTERLOCK_DELAY_MS 500
+
+static uint8_t relay_interlock_enabled = 0;
+static zigbee_relay_cluster *relay_interlock_pending = NULL;
+static hal_task_t relay_interlock_task = { 0 };
+
+static void relay_interlock_activate(void *arg) {
+    zigbee_relay_cluster *target = (zigbee_relay_cluster *)arg;
+
+    if (!relay_interlock_enabled || target == NULL ||
+        relay_interlock_pending != target) {
+        return;
+    }
+
+    relay_interlock_pending = NULL;
+    relay_interlock_task.arg = NULL;
+
+    // Enforce the invariant once more immediately before making the new
+    // output active. All three channels are part of the same interlock group.
+    for (int i = 0; i < 3; i++) {
+        zigbee_relay_cluster *other = &relay_clusters[i];
+        if (other != target && other->relay != NULL && other->relay->on) {
+            relay_off(other->relay);
+            sync_indicator_led(other);
+        }
+    }
+
+    relay_on(target->relay);
+    sync_indicator_led(target);
+}
+
+static void relay_interlock_cancel_pending(void) {
+    if (relay_interlock_pending == NULL) {
+        return;
+    }
+
+    hal_tasks_unschedule(&relay_interlock_task);
+    relay_interlock_pending = NULL;
+    relay_interlock_task.arg = NULL;
+}
+
+void relay_cluster_enable_interlock(void) {
+    if (relay_clusters_cnt != 3) {
+        printf("Relay interlock requires exactly 3 relays; found %d\\r\\n",
+               relay_clusters_cnt);
+        return;
+    }
+
+    relay_interlock_task.handler = relay_interlock_activate;
+    hal_tasks_init(&relay_interlock_task);
+    relay_interlock_enabled = 1;
+    printf("Three-relay interlock enabled (break-before-make: %d ms)\\r\\n",
+           RELAY_INTERLOCK_DELAY_MS);
+}
 
 void relay_cluster_callback_attr_write_trampoline(uint8_t endpoint,
                                                   uint16_t attribute_id) {
@@ -182,18 +241,94 @@ void sync_indicator_led(zigbee_relay_cluster *cluster) {
 }
 
 void relay_cluster_on(zigbee_relay_cluster *cluster) {
-    relay_on(cluster->relay);
-    sync_indicator_led(cluster);
+    if (cluster == NULL || cluster->relay == NULL) {
+        return;
+    }
+
+    if (!relay_interlock_enabled) {
+        relay_on(cluster->relay);
+        sync_indicator_led(cluster);
+        return;
+    }
+
+    // Repeating ON for the active or pending channel is an OFF request.
+    if (cluster->relay->on || relay_interlock_pending == cluster) {
+        relay_interlock_cancel_pending();
+        for (int i = 0; i < 3; i++) {
+            zigbee_relay_cluster *other = &relay_clusters[i];
+            if (other->relay != NULL && other->relay->on) {
+                relay_off(other->relay);
+                sync_indicator_led(other);
+            }
+        }
+        return;
+    }
+
+    // If a transition is already waiting, preserve a full dead-time for the
+    // replacement target. Otherwise wait only when another output was active.
+    uint8_t must_wait = relay_interlock_pending != NULL;
+    relay_interlock_cancel_pending();
+
+    for (int i = 0; i < 3; i++) {
+        zigbee_relay_cluster *other = &relay_clusters[i];
+        if (other != cluster && other->relay != NULL && other->relay->on) {
+            must_wait = 1;
+            relay_off(other->relay);
+            sync_indicator_led(other);
+        }
+    }
+
+    if (must_wait) {
+        relay_interlock_pending = cluster;
+        relay_interlock_task.arg = cluster;
+        hal_tasks_schedule(&relay_interlock_task, RELAY_INTERLOCK_DELAY_MS);
+    } else {
+        // No previous channel is energized, so there is no break interval
+        // to observe on the first activation.
+        relay_on(cluster->relay);
+        sync_indicator_led(cluster);
+    }
 }
 
 void relay_cluster_off(zigbee_relay_cluster *cluster) {
-    relay_off(cluster->relay);
+    if (cluster == NULL || cluster->relay == NULL) {
+        return;
+    }
+
+    if (!relay_interlock_enabled) {
+        relay_off(cluster->relay);
+        sync_indicator_led(cluster);
+        return;
+    }
+
+    // OFF for a pending channel cancels that transition. OFF for an unrelated
+    // inactive channel must not disturb another channel or pending request.
+    if (relay_interlock_pending == cluster) {
+        relay_interlock_cancel_pending();
+    }
+
+    if (cluster->relay->on) {
+        relay_off(cluster->relay);
+    }
     sync_indicator_led(cluster);
 }
 
 void relay_cluster_toggle(zigbee_relay_cluster *cluster) {
-    relay_toggle(cluster->relay);
-    sync_indicator_led(cluster);
+    if (cluster == NULL || cluster->relay == NULL) {
+        return;
+    }
+
+    if (!relay_interlock_enabled) {
+        relay_toggle(cluster->relay);
+        sync_indicator_led(cluster);
+        return;
+    }
+
+    if (cluster->relay->on || relay_interlock_pending == cluster) {
+        relay_cluster_off(cluster);
+    } else {
+        relay_cluster_on(cluster);
+    }
 }
 
 void relay_cluster_on_relay_change(zigbee_relay_cluster *cluster,
