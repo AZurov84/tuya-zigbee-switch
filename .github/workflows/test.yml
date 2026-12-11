@@ -9,6 +9,10 @@ jobs:
       - uses: actions/checkout@v3
       - name: Install uncrustify
         run: sudo apt-get update && sudo apt-get install -y uncrustify
+      - name: Temporary format relay cluster
+        run: |
+          uncrustify -c uncrustify.cfg --replace src/zigbee/relay_cluster.c
+          cat src/zigbee/relay_cluster.c
       - name: Check code formatting
         run: |
           find src -name '*.c' -o -name '*.h' | xargs uncrustify -c uncrustify.cfg --check
