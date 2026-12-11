@@ -42,12 +42,12 @@ zigbee_relay_cluster *relay_cluster_by_endpoint[10];
 extern zigbee_relay_cluster relay_clusters[];
 extern uint8_t relay_clusters_cnt;
 
-#define RELAY_INTERLOCK_DELAY_MS 500
+#define RELAY_INTERLOCK_DELAY_MS    500
 
-static uint8_t relay_interlock_enabled = 0;
-static uint8_t relay_interlock_deadtime_active = 0;
+static uint8_t relay_interlock_enabled               = 0;
+static uint8_t relay_interlock_deadtime_active       = 0;
 static zigbee_relay_cluster *relay_interlock_pending = NULL;
-static hal_task_t relay_interlock_task = { 0 };
+static hal_task_t            relay_interlock_task    = { 0 };
 
 static void relay_interlock_activate(void *arg) {
     zigbee_relay_cluster *target = (zigbee_relay_cluster *)arg;
@@ -60,7 +60,7 @@ static void relay_interlock_activate(void *arg) {
     // activation is cancelled or an active relay is explicitly switched off.
     if (target == NULL) {
         relay_interlock_deadtime_active = 0;
-        relay_interlock_task.arg = NULL;
+        relay_interlock_task.arg        = NULL;
         return;
     }
 
@@ -69,8 +69,8 @@ static void relay_interlock_activate(void *arg) {
     }
 
     relay_interlock_deadtime_active = 0;
-    relay_interlock_pending = NULL;
-    relay_interlock_task.arg = NULL;
+    relay_interlock_pending         = NULL;
+    relay_interlock_task.arg        = NULL;
 
     // Enforce the invariant once more immediately before making the new
     // output active. All three channels are part of the same interlock group.
@@ -90,15 +90,15 @@ static void relay_interlock_cancel_pending(void) {
     if (relay_interlock_pending != NULL || relay_interlock_deadtime_active) {
         hal_tasks_unschedule(&relay_interlock_task);
     }
-    relay_interlock_pending = NULL;
+    relay_interlock_pending  = NULL;
     relay_interlock_task.arg = NULL;
 }
 
 static void relay_interlock_schedule_deadtime(zigbee_relay_cluster *target) {
     relay_interlock_cancel_pending();
     relay_interlock_deadtime_active = 1;
-    relay_interlock_pending = target;
-    relay_interlock_task.arg = target;
+    relay_interlock_pending         = target;
+    relay_interlock_task.arg        = target;
     hal_tasks_schedule(&relay_interlock_task, RELAY_INTERLOCK_DELAY_MS);
 }
 
