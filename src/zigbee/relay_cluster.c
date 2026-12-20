@@ -44,6 +44,7 @@ extern uint8_t relay_clusters_cnt;
 
 #define RELAY_INTERLOCK_DELAY_MS    500
 
+static uint8_t relay_interlock_supported             = 0;
 static uint8_t relay_interlock_enabled               = 0;
 static uint8_t relay_interlock_deadtime_active       = 0;
 static zigbee_relay_cluster *relay_interlock_pending = NULL;
@@ -102,18 +103,80 @@ static void relay_interlock_schedule_deadtime(zigbee_relay_cluster *target) {
     hal_tasks_schedule(&relay_interlock_task, RELAY_INTERLOCK_DELAY_MS);
 }
 
-void relay_cluster_enable_interlock(void) {
+void relay_cluster_init_interlock(void) {
     if (relay_clusters_cnt != 3) {
         printf("Relay interlock requires exactly 3 relays; found %d\r\n",
                relay_clusters_cnt);
+        relay_interlock_supported = 0;
+        relay_interlock_enabled = 0;
         return;
     }
 
+    relay_interlock_supported = 1;
     relay_interlock_task.handler = relay_interlock_activate;
     hal_tasks_init(&relay_interlock_task);
-    relay_interlock_enabled = 1;
-    printf("Three-relay interlock enabled (break-before-make: %d ms)\r\n",
+
+    uint8_t stored_state = 1; // E3 devices default to interlock enabled.
+    hal_nvm_status_t status = hal_nvm_read(NV_ITEM_RELAY_INTERLOCK,
+                                           sizeof(stored_state), &stored_state);
+    if (status != HAL_NVM_SUCCESS || stored_state > 1) {
+        stored_state = 1;
+        hal_nvm_write(NV_ITEM_RELAY_INTERLOCK, sizeof(stored_state),
+                      &stored_state);
+    }
+
+    relay_interlock_enabled = stored_state;
+    printf("Three-relay interlock %s (break-before-make: %d ms)\r\n",
+           relay_interlock_enabled ? "enabled" : "disabled",
            RELAY_INTERLOCK_DELAY_MS);
+}
+
+void relay_cluster_enable_interlock(void) {
+    // Backward-compatible entry point: initialize the opt-in feature and load
+    // its persisted state (enabled by default for E3 devices).
+    relay_cluster_init_interlock();
+}
+
+uint8_t relay_cluster_get_interlock(void) {
+    return relay_interlock_supported ? relay_interlock_enabled : 0;
+}
+
+void relay_cluster_set_interlock(uint8_t enabled) {
+    if (!relay_interlock_supported || relay_clusters_cnt != 3 || enabled > 1) {
+        return;
+    }
+
+    if (enabled == relay_interlock_enabled) {
+        return;
+    }
+
+    // A mode change cancels any queued transition. Disabling while a transition
+    // is pending leaves all outputs off; enabling never leaves multiple outputs
+    // energized from a previous independent-control mode.
+    relay_interlock_cancel_pending();
+    relay_interlock_deadtime_active = 0;
+
+    if (enabled) {
+        uint8_t active_count = 0;
+        for (int i = 0; i < 3; i++) {
+            if (relay_clusters[i].relay != NULL && relay_clusters[i].relay->on) {
+                active_count++;
+            }
+        }
+        if (active_count > 1) {
+            for (int i = 0; i < 3; i++) {
+                zigbee_relay_cluster *cluster = &relay_clusters[i];
+                if (cluster->relay != NULL && cluster->relay->on) {
+                    relay_off(cluster->relay);
+                    sync_indicator_led(cluster);
+                }
+            }
+        }
+    }
+
+    relay_interlock_enabled = enabled;
+    hal_nvm_write(NV_ITEM_RELAY_INTERLOCK, sizeof(enabled), &enabled);
+    printf("Three-relay interlock %s\r\n", enabled ? "enabled" : "disabled");
 }
 
 void relay_cluster_callback_attr_write_trampoline(uint8_t endpoint,
