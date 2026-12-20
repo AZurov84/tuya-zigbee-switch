@@ -299,8 +299,8 @@ void parse_config() {
         }
     }
 
-    if (has_three_relay_interlock) {
-        relay_cluster_init_interlock();
+    if (has_three_relay_interlock &&
+        relay_cluster_init_interlock()) {
         basic_cluster.relay_interlock_supported = 1;
         basic_cluster.relay_interlock_enabled   = relay_cluster_get_interlock();
     }
