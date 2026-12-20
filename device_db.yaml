@@ -1072,7 +1072,7 @@ MODULE_GIRIER_A_TS0003:
   tuya_module: ZT3L
   mcu_family: Telink
   mcu: TLSR8258
-  config_str: odzoiovu;TS0003-GRA;BB1u;LD7;SC2u;RC0;SC3u;RB4;SD2u;RB5;
+  config_str: odzoiovu;TS0003-GRA;BB1u;LD7;SC2u;RC0;SC3u;RB4;SD2u;RB5;E3;
   alt_config_str: null
   old_manufacturer_names: null
   old_zb_models:

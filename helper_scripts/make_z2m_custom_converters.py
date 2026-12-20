@@ -45,6 +45,7 @@ if __name__ == "__main__":
         indicators_cnt = 0
         has_dedicated_net_led = False
         has_battery_cluster = False
+        has_three_relay_interlock = "E3" in peripherals
         for peripheral in peripherals:
             if peripheral == "M":
                 continue
@@ -121,6 +122,7 @@ if __name__ == "__main__":
                 "coverNames": cover_names,
                 "has_dedicated_net_led": has_dedicated_net_led,
                 "has_battery_cluster": has_battery_cluster,
+                "has_three_relay_interlock": has_three_relay_interlock,
             }
         )
 

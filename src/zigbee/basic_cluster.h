@@ -7,9 +7,11 @@
 
 typedef struct {
     uint8_t              deviceEnable;
+    uint8_t              relay_interlock_supported;
+    uint8_t              relay_interlock_enabled;
     char                 manuName[32];
     char                 modelId[32];
-    hal_zigbee_attribute attr_infos[14];
+    hal_zigbee_attribute attr_infos[15];
 } zigbee_basic_cluster;
 
 void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
