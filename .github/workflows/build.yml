@@ -103,14 +103,18 @@ jobs:
         source .venv/bin/activate
         make tools/update_supported_devices
 
-    - name: Commit changes
+    - name: Freeze OTA links
       run: |
         source .venv/bin/activate
-        git config --global user.name "GitHub Actions"
-        git config --global user.email "actions@github.com"
-        git add bin/* zigbee2mqtt/* zha/* homed/* docs/supported_devices.md
-        git diff --cached --quiet || git commit -m "Update firmware files, converters, quirks, extensions and supported devices list"
         make tools/freeze_ota_links
-        git add zigbee2mqtt/*
-        git diff --cached --quiet || git commit -m "Freeze links in OTA index files"
-        git push
+
+    - name: Upload firmware and Zigbee2MQTT files
+      uses: actions/upload-artifact@v4
+      with:
+        name: firmware-and-z2m-${{ github.sha }}
+        path: |
+          bin/router/
+          zigbee2mqtt/
+        if-no-files-found: error
+        compression-level: 6
+        retention-days: 14
