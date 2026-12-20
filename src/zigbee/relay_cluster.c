@@ -108,17 +108,17 @@ void relay_cluster_init_interlock(void) {
         printf("Relay interlock requires exactly 3 relays; found %d\r\n",
                relay_clusters_cnt);
         relay_interlock_supported = 0;
-        relay_interlock_enabled = 0;
+        relay_interlock_enabled   = 0;
         return;
     }
 
-    relay_interlock_supported = 1;
+    relay_interlock_supported    = 1;
     relay_interlock_task.handler = relay_interlock_activate;
     hal_tasks_init(&relay_interlock_task);
 
-    uint8_t stored_state = 1; // E3 devices default to interlock enabled.
-    hal_nvm_status_t status = hal_nvm_read(NV_ITEM_RELAY_INTERLOCK,
-                                           sizeof(stored_state), &stored_state);
+    uint8_t          stored_state = 1; // E3 devices default to interlock enabled.
+    hal_nvm_status_t status       = hal_nvm_read(NV_ITEM_RELAY_INTERLOCK,
+                                                 sizeof(stored_state), &stored_state);
     if (status != HAL_NVM_SUCCESS || stored_state > 1) {
         stored_state = 1;
         hal_nvm_write(NV_ITEM_RELAY_INTERLOCK, sizeof(stored_state),
