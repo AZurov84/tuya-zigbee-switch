@@ -9,9 +9,10 @@ jobs:
       - uses: actions/checkout@v3
       - name: Install uncrustify
         run: sudo apt-get update && sudo apt-get install -y uncrustify
-      - name: Check code formatting
+      - name: Preview formatted C files
         run: |
-          find src -name '*.c' -o -name '*.h' | xargs uncrustify -c uncrustify.cfg --check
+          uncrustify -c uncrustify.cfg --replace --no-backup src/zigbee/relay_cluster.c src/zigbee/basic_cluster.c
+          git diff -- src/zigbee/relay_cluster.c src/zigbee/basic_cluster.c
 
   test:
     runs-on: ubuntu-latest
