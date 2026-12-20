@@ -215,3 +215,13 @@ def test_relay_interlock_setting_persisted_via_nvm() -> None:
         assert device.read_zigbee_attr(
             1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK
         ) == "0"
+
+
+def test_relay_interlock_is_not_exposed_without_three_relays() -> None:
+    config = "Test;TwoRelay;RA3;RB4;E3;"
+    with StubProc(device_config=config) as proc:
+        device = Device(proc)
+        with pytest.raises(AssertionError):
+            device.read_zigbee_attr(
+                1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK
+            )
