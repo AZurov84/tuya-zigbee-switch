@@ -3,6 +3,8 @@ from __future__ import annotations
 from client import StubProc
 from conftest import Device
 from zcl_consts import (
+    ZCL_ATTR_BASIC_RELAY_INTERLOCK,
+    ZCL_CLUSTER_BASIC,
     ZCL_ATTR_ONOFF,
     ZCL_CLUSTER_ON_OFF,
     ZCL_CMD_ONOFF_OFF,
@@ -183,3 +185,54 @@ def test_interlock_repeated_on_for_pending_channel_cancels_activation():
         proc.stop()
 
 # Trigger CI after enabling GitHub Actions for this fork.
+
+
+def test_interlock_can_be_disabled_for_independent_relay_control():
+    proc, device = make_interlocked_device()
+    try:
+        device.write_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK, "0"
+        )
+        for endpoint in RELAY_ENDPOINTS:
+            device.call_zigbee_cmd(endpoint, ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        assert relay_states(device) == ("1", "1", "1")
+    finally:
+        proc.stop()
+
+
+def test_enabling_interlock_turns_all_off_if_multiple_relays_are_active():
+    proc, device = make_interlocked_device()
+    try:
+        device.write_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK, "0"
+        )
+        for endpoint in RELAY_ENDPOINTS:
+            device.call_zigbee_cmd(endpoint, ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        assert relay_states(device) == ("1", "1", "1")
+
+        device.write_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK, "1"
+        )
+        assert relay_states(device) == ("0", "0", "0")
+
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[0], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[1], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        assert relay_states(device) == ("0", "0", "0")
+        device.step_time(500)
+        assert relay_states(device) == ("0", "1", "0")
+    finally:
+        proc.stop()
+
+
+def test_disabling_interlock_cancels_pending_channel_activation():
+    proc, device = make_interlocked_device()
+    try:
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[0], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        device.call_zigbee_cmd(RELAY_ENDPOINTS[1], ZCL_CLUSTER_ON_OFF, ZCL_CMD_ONOFF_ON)
+        device.write_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK, "0"
+        )
+        device.step_time(500)
+        assert relay_states(device) == ("0", "0", "0")
+    finally:
+        proc.stop()
