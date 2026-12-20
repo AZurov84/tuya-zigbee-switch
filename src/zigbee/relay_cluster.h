@@ -19,6 +19,9 @@ typedef struct {
 } zigbee_relay_cluster;
 
 void relay_cluster_enable_interlock(void);
+void relay_cluster_init_interlock(void);
+void relay_cluster_set_interlock(uint8_t enabled);
+uint8_t relay_cluster_get_interlock(void);
 
 void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
                                    hal_zigbee_endpoint *endpoint);
