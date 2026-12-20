@@ -103,7 +103,7 @@ static void relay_interlock_schedule_deadtime(zigbee_relay_cluster *target) {
     hal_tasks_schedule(&relay_interlock_task, RELAY_INTERLOCK_DELAY_MS);
 }
 
-void relay_cluster_init_interlock(void) {
+uint8_t relay_cluster_init_interlock(void) {
     if (relay_clusters_cnt != 3) {
         printf("Relay interlock requires exactly 3 relays; found %d\r\n",
                relay_clusters_cnt);
@@ -129,6 +129,7 @@ void relay_cluster_init_interlock(void) {
     printf("Three-relay interlock %s (break-before-make: %d ms)\r\n",
            relay_interlock_enabled ? "enabled" : "disabled",
            RELAY_INTERLOCK_DELAY_MS);
+    return 1;
 }
 
 void relay_cluster_enable_interlock(void) {
