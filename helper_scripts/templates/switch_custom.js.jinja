@@ -174,6 +174,18 @@ const romasku = {
             access: "ALL",
             entityCategory: "config",
         }),
+    relayInterlock: (name, endpointName) =>
+        binary({
+            name,
+            endpointName,
+            valueOn: ["ON", 1],
+            valueOff: ["OFF", 0],
+            cluster: "genBasic",
+            attribute: {ID: 0xff03, type: 0x10}, // Boolean
+            description: "Enable exclusive interlock for the three relay outputs (500 ms break-before-make)",
+            access: "ALL",
+            entityCategory: "config",
+        }),
     multiPressResetCount: (name, endpointName) =>
         numeric({
             name,
@@ -459,6 +471,9 @@ const definitions = [
             {% if device.has_dedicated_net_led %}
             romasku.networkIndicator("network_led", "{{first_endpoint}}"),
             {% endif%}
+            {% if device.has_three_relay_interlock %}
+            romasku.relayInterlock("relay_interlock", "{{first_endpoint}}"),
+            {% endif %}
             {% if device.relayNames %}
             onOff({ endpointNames: {{device.relayNames | tojson }} }),
             {% endif %}
