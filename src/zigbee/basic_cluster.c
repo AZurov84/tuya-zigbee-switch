@@ -27,7 +27,7 @@ uint8_t powerSource = POWER_SOURCE_MAINS_1_PHASE; // 0x01 default
 
 const uint16_t cluster_revision = 0x01;
 DEF_STR(STRINGIFY_VALUE(VERSION_STR), swBuildId);
-extern network_indicator_t network_indicator;
+extern network_indicator_t  network_indicator;
 extern zigbee_basic_cluster basic_cluster;
 
 void basic_cluster_store_attrs_to_nv();
@@ -110,8 +110,8 @@ void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
 
     endpoint->clusters[endpoint->cluster_count].cluster_id      = ZCL_CLUSTER_BASIC;
     endpoint->clusters[endpoint->cluster_count].attribute_count = attribute_count;
-    endpoint->clusters[endpoint->cluster_count].attributes = cluster->attr_infos;
-    endpoint->clusters[endpoint->cluster_count].is_server  = 1;
+    endpoint->clusters[endpoint->cluster_count].attributes      = cluster->attr_infos;
+    endpoint->clusters[endpoint->cluster_count].is_server       = 1;
     endpoint->cluster_count++;
 
     device_params_load_from_nv();
