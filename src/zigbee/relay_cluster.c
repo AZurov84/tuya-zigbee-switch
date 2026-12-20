@@ -109,7 +109,7 @@ uint8_t relay_cluster_init_interlock(void) {
                relay_clusters_cnt);
         relay_interlock_supported = 0;
         relay_interlock_enabled   = 0;
-        return;
+        return 0;
     }
 
     relay_interlock_supported    = 1;
