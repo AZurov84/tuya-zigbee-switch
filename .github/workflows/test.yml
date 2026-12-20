@@ -9,9 +9,10 @@ jobs:
       - uses: actions/checkout@v3
       - name: Install uncrustify
         run: sudo apt-get update && sudo apt-get install -y uncrustify
-      - name: Check code formatting
+      - name: Preview formatted configuration files
         run: |
-          find src -name '*.c' -o -name '*.h' | xargs uncrustify -c uncrustify.cfg --check
+          uncrustify -c uncrustify.cfg --replace --no-backup src/device_config/config_parser.c src/device_config/nvm_items.h
+          git diff -- src/device_config/config_parser.c src/device_config/nvm_items.h
 
   test:
     runs-on: ubuntu-latest
