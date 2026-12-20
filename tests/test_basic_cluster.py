@@ -13,6 +13,7 @@ from tests.zcl_consts import (
     ZCL_ATTR_BASIC_MFR_NAME,
     ZCL_ATTR_BASIC_MODEL_ID,
     ZCL_ATTR_BASIC_MULTI_PRESS_RESET_COUNT,
+    ZCL_ATTR_BASIC_RELAY_INTERLOCK,
     ZCL_ATTR_BASIC_POWER_SOURCE,
     ZCL_ATTR_BASIC_STACK_VER,
     ZCL_ATTR_BASIC_STATUS_LED_STATE,
@@ -183,3 +184,34 @@ def test_device_config_write_schedules_reset(tmp_path):
             device.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_MODEL_ID)
             == "D"
         )
+
+
+def test_relay_interlock_default_enabled_and_writable() -> None:
+    config = "Test;ThreeSpeed;SA0u;SB1u;SC2u;RA3;RB4;RC5;E3;"
+    with StubProc(device_config=config) as proc:
+        device = Device(proc)
+        assert device.read_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK
+        ) == "1"
+
+        device.write_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK, "0"
+        )
+        assert device.read_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK
+        ) == "0"
+
+
+def test_relay_interlock_setting_persisted_via_nvm() -> None:
+    config = "Test;ThreeSpeed;SA0u;SB1u;SC2u;RA3;RB4;RC5;E3;"
+    with StubProc(device_config=config) as proc:
+        device = Device(proc)
+        device.write_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK, "0"
+        )
+
+    with StubProc(device_config=config) as proc:
+        device = Device(proc)
+        assert device.read_zigbee_attr(
+            1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_RELAY_INTERLOCK
+        ) == "0"
